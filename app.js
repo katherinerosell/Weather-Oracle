@@ -41,7 +41,9 @@ async function load() {
     store.set("data", data);
     $("#status").textContent = "";
   } catch {
-    $("#status").textContent = "The skies could not be reached. Showing the last forecast saved.";
+    $("#status").textContent = list.some(t => data[keyOf(t)])
+      ? "The skies could not be reached. Showing the last forecast saved."
+      : "The skies could not be reached. Try again in a few minutes.";
   }
   render();
 }

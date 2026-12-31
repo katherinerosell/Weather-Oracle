@@ -41,3 +41,5 @@ canvas.mini{width:36px;height:36px;display:block;margin:0 auto}
 #omens h3{margin-top:14px}
 #shake{font-style:italic;font-size:24px}
 a{color:var(--ink)}
+
+.keyform{display:flex;gap:8px;width:100%}.keyform input{flex:1;min-width:0}

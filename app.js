@@ -163,6 +163,51 @@ async function alerts(town) {
     return [...new Set((await r.json()).features.map(f => f.properties.event))];
   } catch { return null; }
 }
+// Live traffic from TomTom. The key stays in this device's storage, never in the code.
+const roadKinds = { 1: "Crash", 2: "Fog", 3: "Danger", 4: "Heavy rain", 5: "Ice", 6: "Jam", 7: "Lane closed", 8: "Road closed", 9: "Road works", 10: "High wind", 11: "Flooding", 14: "Broken-down vehicle" };
+async function traffic(town, key) {
+  const get = async url => { const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); };
+  const base = "https://api.tomtom.com/traffic/services/", k = "key=" + encodeURIComponent(key);
+  const box = [town.lon - .07, town.lat - .05, town.lon + .07, town.lat + .05].map(n => n.toFixed(3)).join(",");
+  const [flow, list] = await Promise.allSettled([
+    get(base + "4/flowSegmentData/absolute/10/json?" + k + "&unit=mph&point=" + town.lat + "," + town.lon),
+    get(base + "5/incidentDetails?" + k + "&bbox=" + box + "&language=en-US&timeValidityFilter=present&fields="
+      + encodeURIComponent("{incidents{properties{iconCategory,magnitudeOfDelay,from,to,roadNumbers,events{description}}}}"))
+  ]);
+  if (flow.status === "rejected" && list.status === "rejected") throw list.reason;
+  const out = [], f = flow.value?.flowSegmentData;
+  if (f) {
+    const share = f.currentSpeed / f.freeFlowSpeed;
+    out.push(f.roadClosure ? "The road nearest the town square is closed."
+      : (share >= .85 ? "Traffic floweth freely" : share >= .6 ? "Traffic moveth slowly" : "Traffic is sorely choked")
+      + " near the town square: " + Math.round(f.currentSpeed) + " mph, usually " + Math.round(f.freeFlowSpeed) + " when clear.");
+  } else out.push("The flow of traffic could not be read.");
+  if (list.status === "fulfilled") {
+    const all = (list.value.incidents ?? []).map(i => i.properties).sort((a, b) => (b.iconCategory === 8) - (a.iconCategory === 8) || (b.magnitudeOfDelay ?? 0) - (a.magnitudeOfDelay ?? 0));
+    const lines = [...new Set(all.map(p => (roadKinds[p.iconCategory] ?? "Trouble") + ": " + ([p.roadNumbers?.join(", "), p.from && p.to ? p.from + " to " + p.to : p.from].filter(Boolean).join(", ") || p.events?.[0]?.description || "nearby")))];
+    out.push(...(lines.length ? lines.slice(0, 5) : ["No incidents are reported within a few miles."]));
+    if (lines.length > 5) out.push("And " + (lines.length - 5) + " more.");
+  } else out.push("Road incidents could not be read.");
+  return out;
+}
+function roads(town) {
+  const box = el("div"), key = store.get("tomtom", "");
+  const show = (...nodes) => box.replaceChildren(el("h3", "The roads now"), ...nodes);
+  const change = el("button", key ? "Change traffic key" : "Save key");
+  const form = () => {
+    const f = el("form", null, "keyform"), input = el("input"), save = el("button", "Save");
+    input.type = "password"; input.placeholder = "TomTom API key"; input.setAttribute("aria-label", "TomTom API key"); input.autocomplete = "off";
+    f.append(input, save);
+    f.onsubmit = e => { e.preventDefault(); store.set("tomtom", input.value.trim()); box.replaceWith(roads(town)); };
+    show(el("p", "For live traffic, paste thy free TomTom key. It is kept on this device only."), f);
+  };
+  change.type = "button"; change.onclick = form;
+  if (!key) { form(); return box; }
+  show(el("p", "Sending a rider to look…"));
+  traffic(town, key).then(lines => show(...lines.map(s => el("p", s)), el("p", "Traffic data © TomTom"), change))
+    .catch(() => show(el("p", "TomTom could not be reached, or refused the key."), change));
+  return box;
+}
 function omensToday(w) {
   const t = Date.now() / 1000, hours = hoursFrom(w), next = hours.filter(h => h.at > t - 3600 && h.at <= t + 86400);
   if (!next.length) return ["The orb is clouded, for the forecast is too old."];
@@ -197,9 +242,9 @@ function reveal() {
   const link = el("p"), a = el("a", "Check live road reports at 511NY"); a.href = "https://511ny.org/"; a.target = "_blank"; a.rel = "noopener"; link.append(a);
   alerts(town).then(list => herald.replaceChildren(el("h3", "Official warnings"), ...(list === null ? [el("p", "The National Weather Service could not be reached. Check it thyself.")]
     : list.length ? list.map(e => el("p", e + " is in force.")) : [el("p", "No National Weather Service warnings are in force.")])));
-  box.replaceChildren(herald, el("h3", "This day in " + town.name), ...omensToday(w).map(s => el("p", s)), link, el("h3", "Days to come"),
+  box.replaceChildren(herald, el("h3", "This day in " + town.name), ...omensToday(w).map(s => el("p", s)), roads(town), link, el("h3", "Days to come"),
     ...w.daily.time.slice(today + 1, today + 7).map((d, n) => el("p", fmt(d + 43200, w.timezone, { weekday: "long" }) + ": " + omenDay(w, today + 1 + n))),
-    el("p", "Forecast read " + new Date(w.at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) + ". Road omens are guesses from the weather, not reports."));
+    el("p", "Forecast read " + new Date(w.at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) + ". The road line under this day is a guess from the weather."));
   box.hidden = false; $("#shake").hidden = true; $("#tap").hidden = true;
   navigator.vibrate?.(60);
 }

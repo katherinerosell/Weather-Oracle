@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Weather Oracle</title>
+<meta name="theme-color" content="#F3E9D0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Oracle">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <h1>Weather Oracle</h1>
+  <section aria-label="Towns">
+    <ul id="towns"></ul>
+    <p class="hint">Tap a town to see it. Swipe left to remove it.</p>
+    <form id="add"><input id="query" placeholder="Add a town" aria-label="Add a town" autocomplete="off"><button>Search</button></form>
+    <ul id="found"></ul>
+  </section>
+  <p id="status" role="status"></p>
+  <div id="forecast" hidden>
+    <section class="now">
+      <canvas id="emblem" width="120" height="120"></canvas>
+      <div><h2 id="name"></h2><div id="temp"></div><div id="sky-word"></div><div id="detail"></div></div>
+    </section>
+    <h3>The hours ahead</h3>
+    <ol id="hours"></ol>
+    <h3>Days to come</h3>
+    <ol id="days"></ol>
+    <button id="ask" aria-label="Ask the Oracle"><canvas id="seer" width="176" height="232"></canvas></button>
+    <p id="rhyme"></p>
+  </div>
+  <p class="credit">Weather data by <a href="https://open-meteo.com/">Open-Meteo.com</a></p>
+</main>
+<div id="toast" hidden><span></span><button>Undo</button></div>
+<div id="oracle" hidden role="dialog" aria-modal="true" aria-label="The Oracle">
+  <div class="scroll">
+    <h2>The Oracle</h2>
+    <p id="shake">Shake thy phone to wake the Oracle.</p>
+    <button id="tap" hidden>Cannot shake? Tap here</button>
+    <div id="omens" hidden></div>
+    <button id="close">Return</button>
+  </div>
+</div>
+<canvas id="grass" aria-hidden="true"></canvas>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
